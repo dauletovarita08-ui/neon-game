@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>NEON POYGA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#05060d;
+    --panel:#0c0f1c;
+    --cyan:#00f2ff;
+    --magenta:#ff2f8f;
+    --amber:#ffcc33;
+    --danger:#ff3b3b;
+    --ink:#eaf0ff;
+    --dim:#7d8bb0;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:var(--bg);
+    font-family:'Rajdhani',sans-serif; color:var(--ink); touch-action:none;}
+  #canvasHolder{position:fixed; inset:0;}
+  canvas{display:block; touch-action:none;}
+
+  .glow-text{font-family:'Orbitron',sans-serif; letter-spacing:2px;}
+
+  /* ---------- HUD ---------- */
+  #hud{
+    position:fixed; top:0; left:0; right:0; padding:calc(10px + env(safe-area-inset-top)) 16px 0 16px;
+    display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; z-index:5;
+  }
+  .hud-pill{
+    background:rgba(10,14,26,.72); border:1px solid rgba(0,242,255,.35); border-radius:14px;
+    padding:8px 14px; display:flex; align-items:center; gap:8px; backdrop-filter:blur(6px);
+    box-shadow:0 0 14px rgba(0,242,255,.12);
+  }
+  .hud-val{font-family:'Orbitron',sans-serif; font-size:18px; font-weight:700; color:var(--cyan);}
+  .hud-label{font-size:11px; color:var(--dim); letter-spacing:1px; text-transform:uppercase;}
+  #hearts{display:flex; gap:4px; font-size:18px; filter:drop-shadow(0 0 4px var(--danger));}
+  #pauseBtn{
+    pointer-events:all; width:42px; height:42px; border-radius:12px; background:rgba(10,14,26,.72);
+    border:1px solid rgba(255,255,255,.2); color:var(--ink); font-size:18px; display:flex; align-items:center;
+    justify-content:center; cursor:pointer;
+  }
+
+  /* ---------- Overlays ---------- */
+  .overlay{
+    position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; background:radial-gradient(circle at 50% 20%, rgba(0,242,255,.08), rgba(3,4,10,.94) 65%);
+    backdrop-filter:blur(3px); padding:24px; text-align:center;
+  }
+  .hidden{display:none !important;}
+  h1.title{
+    font-family:'Orbitron',sans-serif; font-weight:900; font-size:clamp(32px,10vw,54px); margin:0 0 4px 0;
+    background:linear-gradient(90deg,var(--cyan),var(--magenta)); -webkit-background-clip:text; background-clip:text;
+    color:transparent; text-shadow:0 0 30px rgba(0,242,255,.35); letter-spacing:4px;
+  }
+  .subtitle{color:var(--dim); font-size:14px; letter-spacing:3px; text-transform:uppercase; margin-bottom:26px;}
+  .stat-row{display:flex; gap:14px; margin-bottom:24px; flex-wrap:wrap; justify-content:center;}
+  .stat-chip{background:var(--panel); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:10px 18px;}
+  .stat-chip .n{font-family:'Orbitron',sans-serif; font-size:20px; color:var(--amber); display:block;}
+  .stat-chip .l{font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:1px;}
+
+  .btn{
+    font-family:'Orbitron',sans-serif; font-weight:700; letter-spacing:1.5px; font-size:15px;
+    padding:15px 34px; border-radius:14px; border:none; cursor:pointer; margin:6px; min-width:220px;
+    transition:transform .12s ease;
+  }
+  .btn:active{transform:scale(.96);}
+  .btn-primary{background:linear-gradient(90deg,var(--cyan),#00b6ff); color:#001018; box-shadow:0 0 22px rgba(0,242,255,.45);}
+  .btn-shop{background:linear-gradient(90deg,var(--magenta),#c800ff); color:#1a0014; box-shadow:0 0 22px rgba(255,47,143,.4);}
+  .btn-ghost{background:transparent; color:var(--ink); border:1px solid rgba(255,255,255,.25);}
+  .btn-small{min-width:0; padding:10px 20px; font-size:12px;}
+
+  /* ---------- Shop ---------- */
+  #shopOverlay{justify-content:flex-start; padding-top:calc(20px + env(safe-area-inset-top)); overflow-y:auto;}
+  .shop-header{display:flex; align-items:center; justify-content:space-between; width:100%; max-width:520px; margin-bottom:10px;}
+  .coin-badge{font-family:'Orbitron',sans-serif; color:var(--amber); font-size:18px; display:flex; align-items:center; gap:6px;}
+  .shop-tabs{display:flex; gap:8px; margin:14px 0; width:100%; max-width:520px;}
+  .tab-btn{
+    flex:1; padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,.15); background:transparent;
+    color:var(--dim); font-family:'Orbitron',sans-serif; font-size:12px; letter-spacing:1px; cursor:pointer;
+  }
+  .tab-btn.active{background:rgba(0,242,255,.12); color:var(--cyan); border-color:var(--cyan);}
+  #shopGrid{display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; max-width:520px; padding-bottom:110px;}
+  .skin-card{
+    background:var(--panel); border:1px solid rgba(255,255,255,.1); border-radius:16px; padding:14px;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+  }
+  .skin-card.selected{border-color:var(--cyan); box-shadow:0 0 16px rgba(0,242,255,.3);}
+  .swatch{width:64px; height:40px; border-radius:8px 8px 4px 4px; position:relative; box-shadow:0 0 18px currentColor;}
+  .swatch::after{content:'';position:absolute; top:6px; left:8px; right:8px; height:14px; background:rgba(255,255,255,.25); border-radius:6px 6px 2px 2px;}
+  .skin-name{font-size:14px; font-weight:600;}
+  .skin-price{font-size:12px; color:var(--amber); font-family:'Orbitron',sans-serif;}
+  .mini-btn{
+    font-family:'Orbitron',sans-serif; font-size:11px; letter-spacing:1px; padding:8px 14px; border-radius:8px;
+    border:none; cursor:pointer; width:100%;
+  }
+  .mini-btn.buy{background:linear-gradient(90deg,var(--amber),#ff9900); color:#221400;}
+  .mini-btn.select{background:rgba(255,255,255,.1); color:var(--ink); border:1px solid rgba(255,255,255,.2);}
+  .mini-btn.selected{background:rgba(0,242,255,.18); color:var(--cyan); border:1px solid var(--cyan);}
+  .mini-btn:disabled{opacity:.4; cursor:not-allowed;}
+
+  .upgrade-card{
+    background:var(--panel); border:1px solid rgba(255,255,255,.1); border-radius:16px; padding:16px;
+    width:100%; max-width:520px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:12px;
+  }
+  .up-info .name{font-weight:700; font-size:15px;}
+  .up-info .desc{font-size:12px; color:var(--dim); margin-top:2px;}
+  .up-level{display:flex; gap:4px; margin-top:6px;}
+  .lvl-dot{width:8px; height:8px; border-radius:50%; background:rgba(255,255,255,.15);}
+  .lvl-dot.on{background:var(--cyan); box-shadow:0 0 6px var(--cyan);}
+  #shopClose{position:fixed; bottom:calc(16px + env(safe-area-inset-bottom)); left:16px; right:16px; z-index:21;}
+
+  /* ---------- Touch controls ---------- */
+  #touchControls{
+    position:fixed; bottom:0; left:0; right:0; z-index:6; display:flex; justify-content:space-between;
+    padding:0 22px calc(22px + env(safe-area-inset-bottom)) 22px; pointer-events:none;
+  }
+  .lane-btn{
+    pointer-events:all; width:64px; height:64px; border-radius:50%; background:rgba(10,14,26,.6);
+    border:1px solid rgba(0,242,255,.4); color:var(--cyan); font-size:26px; display:flex; align-items:center;
+    justify-content:center; box-shadow:0 0 16px rgba(0,242,255,.15);
+  }
+  .swipe-hint{
+    position:fixed; bottom:110px; left:0; right:0; text-align:center; color:var(--dim); font-size:12px;
+    letter-spacing:1px; pointer-events:none; z-index:6; text-transform:uppercase;
+  }
+
+  #flash{position:fixed; inset:0; background:var(--danger); opacity:0; pointer-events:none; z-index:15; transition:opacity .08s;}
+</style>
+</head>
+<body>
+
+<div id="canvasHolder"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div style="display:flex; gap:8px;">
+    <div class="hud-pill"><span>🪙</span><span class="hud-val" id="coinVal">0</span></div>
+    <div class="hud-pill"><span class="hud-label">Ball</span><span class="hud-val" id="scoreVal">0</span></div>
+  </div>
+  <div style="display:flex; gap:8px; align-items:center;">
+    <div class="hud-pill"><div id="hearts"></div></div>
+    <div id="pauseBtn">❚❚</div>
+  </div>
+</div>
+
+<div class="swipe-hint hidden" id="swipeHint">Chapga / Ongga suring — yo'lakni almashtiring</div>
+
+<!-- Touch lane buttons -->
+<div id="touchControls" class="hidden">
+  <div class="lane-btn" id="btnLeft">◀</div>
+  <div class="lane-btn" id="btnRight">▶</div>
+</div>
+
+<!-- Main Menu -->
+<div class="overlay" id="menuOverlay">
+  <h1 class="title">NEON POYGA</h1>
+  <div class="subtitle">tungi shosse • dushmanlardan qoch • tanga yig'</div>
+  <div class="stat-row">
+    <div class="stat-chip"><span class="n" id="menuBest">0</span><span class="l">Rekord</span></div>
+    <div class="stat-chip"><span class="n" id="menuCoins">0</span><span class="l">Tangalar</span></div>
+  </div>
+  <button class="btn btn-primary" id="startBtn">▶ BOSHLASH</button>
+  <button class="btn btn-shop" id="openShopBtn">🛒 DO'KON</button>
+</div>
+
+<!-- Shop -->
+<div class="overlay hidden" id="shopOverlay">
+  <div class="shop-header">
+    <span class="glow-text" style="font-size:20px; letter-spacing:2px;">DO'KON</span>
+    <div class="coin-badge">🪙 <span id="shopCoinVal">0</span></div>
+  </div>
+  <div class="shop-tabs">
+    <button class="tab-btn active" id="tabSkins">MASHINALAR</button>
+    <button class="tab-btn" id="tabUpgrades">YAXSHILASH</button>
+  </div>
+  <div id="shopGrid"></div>
+  <div id="upgradeGrid" class="hidden" style="width:100%; max-width:520px; padding-bottom:110px;"></div>
+  <button class="btn btn-ghost" id="shopClose">YOPISH</button>
+</div>
+
+<!-- Pause -->
+<div class="overlay hidden" id="pauseOverlay">
+  <h1 class="title" style="font-size:32px;">TO'XTATILDI</h1>
+  <button class="btn btn-primary" id="resumeBtn">▶ DAVOM ETISH</button>
+  <button class="btn btn-ghost" id="quitBtn">🏠 MENYU</button>
+</div>
+
+<!-- Game Over -->
+<div class="overlay hidden" id="gameOverOverlay">
+  <h1 class="title" style="color:var(--danger); -webkit-text-fill-color:var(--danger);">TO'QNASHUV!</h1>
+  <div class="stat-row">
+    <div class="stat-chip"><span class="n" id="goScore">0</span><span class="l">Ball</span></div>
+    <div class="stat-chip"><span class="n" id="goCoins">0</span><span class="l">Yig'ilgan tanga</span></div>
+    <div class="stat-chip"><span class="n" id="goBest">0</span><span class="l">Rekord</span></div>
+  </div>
+  <button class="btn btn-primary" id="retryBtn">↻ QAYTA O'YNASH</button>
+  <button class="btn btn-shop" id="goShopBtn">🛒 DO'KON</button>
+  <button class="btn btn-ghost" id="goMenuBtn">🏠 MENYU</button>
+</div>
+
+<div id="flash"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+/* ===================== CONFIG ===================== */
+const LANES = [-3, 0, 3];
+const BASE_SPEED = 22;
+const MAX_SPEED = 46;
+const SPEED_RAMP = 0.055; // per second, scaled by score
+const SPAWN_Z = -140;
+const DESPAWN_Z = 6;
+const LANE_CHANGE_LERP = 9;
+
+const SKINS = [
+  {id:'classic', name:"Klassik Qizil",   price:0,   color:0xff3b3b, glow:0xff3b3b},
+  {id:'cyan',    name:"Neon Ko'k",       price:80,  color:0x00e5ff, glow:0x00e5ff},
+  {id:'violet',  name:"Binafsha Chaqmoq",price:150, color:0x9b30ff, glow:0xd400ff},
+  {id:'gold',    name:"Oltin Sharpa",    price:250, color:0xffd23f, glow:0xffaa00},
+  {id:'toxic',   name:"Toksik Yashil",   price:400, color:0x39ff14, glow:0x39ff14},
+];
+
+const UPGRADES = {
+  life:   {name:"Qo'shimcha Jon",  desc:"Boshlang'ich jonlar sonini oshiradi", max:3, baseCost:100, step:80},
+  magnet: {name:"Tanga Magniti",   desc:"Tangalarni uzoqdan tortadi",          max:3, baseCost:120, step:90},
+};
+
+/* ===================== PERSISTENCE ===================== */
+const STORE_KEY = 'garage';
+let garage = {coins:0, best:0, owned:['classic'], skin:'classic', life:0, magnet:0};
+
+async function loadGarage(){
+  try{
+    const res = await window.storage.get(STORE_KEY, false);
+    if(res && res.value){
+      const parsed = JSON.parse(res.value);
+      garage = Object.assign(garage, parsed);
+    }
+  }catch(e){ /* first run, no data yet */ }
+  refreshMenuStats();
+}
+async function saveGarage(){
+  try{ await window.storage.set(STORE_KEY, JSON.stringify(garage), false); }catch(e){}
+}
+
+/* ===================== THREE SETUP ===================== */
+const holder = document.getElementById('canvasHolder');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05060d);
+scene.fog = new THREE.FogExp2(0x05060d, 0.028);
+
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth/window.innerHeight, 0.1, 400);
+camera.position.set(0, 5.2, 8.5);
+camera.lookAt(0, 1, -10);
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+holder.appendChild(renderer.domElement);
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* Lighting */
+scene.add(new THREE.AmbientLight(0x445577, 0.9));
+const moon = new THREE.DirectionalLight(0x88aaff, 0.6);
+moon.position.set(-8, 20, -10);
+scene.add(moon);
+const headlightGlow = new THREE.PointLight(0x00f2ff, 1.2, 18);
+headlightGlow.position.set(0, 1.2, 3);
+scene.add(headlightGlow);
+
+/* Road */
+const roadWidth = 11;
+const roadGeo = new THREE.PlaneGeometry(roadWidth, 400);
+const roadMat = new THREE.MeshStandardMaterial({color:0x0d0f18, roughness:0.9});
+const road = new THREE.Mesh(roadGeo, roadMat);
+road.rotation.x = -Math.PI/2;
+road.position.set(0, 0, -140);
+scene.add(road);
+
+// side ground
+const groundGeo = new THREE.PlaneGeometry(300, 400);
+const groundMat = new THREE.MeshStandardMaterial({color:0x03040a, roughness:1});
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI/2;
+ground.position.set(0, -0.02, -140);
+scene.add(ground);
+
+// neon edge strips
+function makeStrip(x, color){
+  const geo = new THREE.BoxGeometry(0.25, 0.12, 400);
+  const mat = new THREE.MeshStandardMaterial({color:color, emissive:color, emissiveIntensity:2});
+  const strip = new THREE.Mesh(geo, mat);
+  strip.position.set(x, 0.08, -140);
+  scene.add(strip);
+}
+makeStrip(-roadWidth/2, 0x00f2ff);
+makeStrip(roadWidth/2, 0xff2f8f);
+
+// lane dash markers (recycled)
+const dashGroup = new THREE.Group();
+scene.add(dashGroup);
+const dashes = [];
+const dashMat = new THREE.MeshBasicMaterial({color:0x6fe9ff, transparent:true, opacity:0.85});
+function initDashes(){
+  dashGroup.clear(); dashes.length = 0;
+  const dividerX = [-1.5, 1.5];
+  dividerX.forEach(dx=>{
+    for(let i=0;i<18;i++){
+      const geo = new THREE.BoxGeometry(0.18, 0.05, 2.2);
+      const m = new THREE.Mesh(geo, dashMat);
+      m.position.set(dx, 0.03, -i*8);
+      dashGroup.add(m);
+      dashes.push(m);
+    }
+  });
+}
+initDashes();
+
+// distant neon skyline (signature element)
+const skyline = new THREE.Group();
+scene.add(skyline);
+function buildSkyline(){
+  skyline.clear();
+  const palette = [0x00f2ff, 0xff2f8f, 0x9b30ff, 0xffcc33];
+  for(let i=0;i<40;i++){
+    const w = 3 + Math.random()*5;
+    const h = 6 + Math.random()*26;
+    const geo = new THREE.BoxGeometry(w, h, w);
+    const c = palette[Math.floor(Math.random()*palette.length)];
+    const mat = new THREE.MeshStandardMaterial({color:0x060814, emissive:c, emissiveIntensity:0.35});
+    const b = new THREE.Mesh(geo, mat);
+    const side = Math.random()<0.5 ? -1 : 1;
+    b.position.set(side*(28 + Math.random()*60), h/2, -60 - Math.random()*260);
+    skyline.add(b);
+  }
+  // moon
+  const moonGeo = new THREE.SphereGeometry(9, 24, 24);
+  const moonMat = new THREE.MeshBasicMaterial({color:0xdfe9ff});
+  const moonMesh = new THREE.Mesh(moonGeo, moonMat);
+  moonMesh.position.set(40, 55, -300);
+  skyline.add(moonMesh);
+}
+buildSkyline();
+
+/* ===================== CAR FACTORY ===================== */
+function buildCar(colorHex, glowHex, isEnemy){
+  const g = new THREE.Group();
+  const bodyColor = isEnemy ? 0x1b0e14 : colorHex;
+  const bodyMat = new THREE.MeshStandardMaterial({color:bodyColor, metalness:0.5, roughness:0.35, emissive: isEnemy?0x220008:colorHex, emissiveIntensity:isEnemy?0.25:0.12});
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 3.2), bodyMat);
+  body.position.y = 0.5;
+  g.add(body);
+
+  const cabinMat = new THREE.MeshStandardMaterial({color:0x0a0d16, metalness:0.6, roughness:0.2});
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.5, 1.5), cabinMat);
+  cabin.position.set(0, 0.98, -0.15);
+  g.add(cabin);
+
+  // wheels
+  const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.32, 14);
+  const wheelMat = new THREE.MeshStandardMaterial({color:0x0a0a0c, roughness:0.9});
+  [[-0.85,0.34,1.05],[0.85,0.34,1.05],[-0.85,0.34,-1.05],[0.85,0.34,-1.05]].forEach(p=>{
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.rotation.z = Math.PI/2;
+    w.position.set(p[0], p[1], p[2]);
+    g.add(w);
+  });
+
+  // lights
+  const lightColor = isEnemy ? 0xff1a1a : glowHex;
+  const lightMat = new THREE.MeshBasicMaterial({color:lightColor});
+  [[-0.6,0.55,1.62],[0.6,0.55,1.62]].forEach(p=>{
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.11,8,8), lightMat);
+    l.position.set(p[0],p[1],p[2]);
+    g.add(l);
+  });
+  const tailMat = new THREE.MeshBasicMaterial({color:isEnemy?0x660000:0xff2222});
+  [[-0.6,0.55,-1.62],[0.6,0.55,-1.62]].forEach(p=>{
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.09,8,8), tailMat);
+    l.position.set(p[0],p[1],p[2]);
+    g.add(l);
+  });
+
+  if(isEnemy){
+    // spikes = villain signature
+    const spikeMat = new THREE.MeshStandardMaterial({color:0x330008, emissive:0xff0033, emissiveIntensity:0.6});
+    [[-0.5,0],[0.5,0],[0,-0.6],[0,0.6]].forEach(p=>{
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.4, 6), spikeMat);
+      spike.position.set(p[0], 1.35, p[1]);
+      g.add(spike);
+    });
+  }else{
+    // spoiler
+    const spMat = new THREE.MeshStandardMaterial({color:0x0a0d16, metalness:0.6});
+    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.5,0.08,0.35), spMat);
+    spoiler.position.set(0, 0.95, -1.55);
+    g.add(spoiler);
+  }
+
+  g.userData.bodyMesh = body;
+  return g;
+}
+
+/* Player */
+let player = buildCar(SKINS[0].color, SKINS[0].glow, false);
+player.position.set(0, 0, 2);
+scene.add(player);
+let currentLaneIdx = 1;
+let targetX = LANES[currentLaneIdx];
+
+function applySkinToPlayer(skinId){
+  const skin = SKINS.find(s=>s.id===skinId) || SKINS[0];
+  scene.remove(player);
+  player = buildCar(skin.color, skin.glow, false);
+  player.position.set(targetX, 0, 2);
+  scene.add(player);
+}
+
+/* ===================== POOLS: enemies & coins ===================== */
+const enemyPool = [];
+const coinPool = [];
+const ENEMY_COUNT = 6;
+const COIN_COUNT = 10;
+
+function makeEnemy(){
+  const car = buildCar(0, 0, true);
+  car.userData.active = false;
+  scene.add(car);
+  return car;
+}
+function makeCoin(){
+  const geo = new THREE.TorusGeometry(0.35, 0.13, 10, 20);
+  const mat = new THREE.MeshStandardMaterial({color:0xffcc33, emissive:0xffaa00, emissiveIntensity:0.7, metalness:0.7, roughness:0.2});
+  const coin = new THREE.Mesh(geo, mat);
+  coin.userData.active = false;
+  scene.add(coin);
+  coin.visible = false;
+  return coin;
+}
+for(let i=0;i<ENEMY_COUNT;i++) enemyPool.push(makeEnemy());
+for(let i=0;i<COIN_COUNT;i++) coinPool.push(makeCoin());
+
+function resetSpawners(){
+  enemyPool.forEach((e,i)=>{
+    e.userData.active = true;
+    e.visible = true;
+    e.position.set(LANES[Math.floor(Math.random()*3)], 0, SPAWN_Z - i*22 - Math.random()*10);
+    e.userData.lane = Math.round((e.position.x)/3)+1;
+  });
+  coinPool.forEach((c,i)=>{
+    c.userData.active = true;
+    c.visible = true;
+    c.position.set(LANES[Math.floor(Math.random()*3)], 0.9, SPAWN_Z - i*14 - Math.random()*10);
+  });
+}
+
+/* ===================== PARTICLES (crash burst) ===================== */
+const particles = [];
+function burst(pos, color){
+  for(let i=0;i<16;i++){
+    const geo = new THREE.BoxGeometry(0.15,0.15,0.15);
+    const mat = new THREE.MeshBasicMaterial({color:color});
+    const p = new THREE.Mesh(geo, mat);
+    p.position.copy(pos);
+    p.userData.vel = new THREE.Vector3((Math.random()-0.5)*8, Math.random()*6+2, (Math.random()-0.5)*8);
+    p.userData.life = 0.8;
+    scene.add(p);
+    particles.push(p);
+  }
+}
+function updateParticles(dt){
+  for(let i=particles.length-1;i>=0;i--){
+    const p = particles[i];
+    p.userData.life -= dt;
+    if(p.userData.life<=0){ scene.remove(p); particles.splice(i,1); continue; }
+    p.userData.vel.y -= 14*dt;
+    p.position.addScaledVector(p.userData.vel, dt);
+    p.material.opacity = Math.max(0,p.userData.life/0.8);
+    p.scale.setScalar(Math.max(0.1,p.userData.life/0.8));
+  }
+}
+
+/* ===================== AUDIO (simple beeps) ===================== */
+let audioCtx = null;
+function beep(freq, dur, type, vol){
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type||'sine';
+    osc.frequency.value = freq;
+    gain.gain.value = vol||0.08;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start();
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    osc.stop(audioCtx.currentTime + dur);
+  }catch(e){}
+}
+
+/* ===================== GAME STATE ===================== */
+let state = 'menu'; // menu | playing | paused | gameover
+let speed = BASE_SPEED;
+let elapsed = 0;
+let score = 0;
+let runCoins = 0;
+let lives = 3;
+let invulnTimer = 0;
+const clock = new THREE.Clock();
+
+function baseLives(){ return 3 + garage.life; }
+function magnetRadius(){ return garage.magnet>0 ? 1.6 + garage.magnet*0.9 : 0; }
+
+function startRun(){
+  score = 0; runCoins = 0; speed = BASE_SPEED; elapsed = 0; invulnTimer = 1.2;
+  lives = baseLives();
+  currentLaneIdx = 1; targetX = LANES[1];
+  applySkinToPlayer(garage.skin);
+  resetSpawners();
+  updateHeartsUI();
+  updateHUD();
+  setState('playing');
+}
+
+function setState(s){
+  state = s;
+  document.getElementById('menuOverlay').classList.toggle('hidden', s!=='menu');
+  document.getElementById('pauseOverlay').classList.toggle('hidden', s!=='paused');
+  document.getElementById('gameOverOverlay').classList.toggle('hidden', s!=='gameover');
+  document.getElementById('shopOverlay').classList.toggle('hidden', s!=='shop');
+  const playing = (s==='playing');
+  document.getElementById('touchControls').classList.toggle('hidden', !playing);
+  document.getElementById('swipeHint').classList.toggle('hidden', !playing);
+  if(s==='menu') refreshMenuStats();
+}
+
+function updateHUD(){
+  document.getElementById('coinVal').textContent = garage.coins + runCoins;
+  document.getElementById('scoreVal').textContent = Math.floor(score);
+}
+function updateHeartsUI(){
+  const el = document.getElementById('hearts');
+  el.innerHTML = '';
+  for(let i=0;i<baseLives();i++){
+    const span = document.createElement('span');
+    span.textContent = i < lives ? '❤️' : '🖤';
+    el.appendChild(span);
+  }
+}
+function refreshMenuStats(){
+  document.getElementById('menuBest').textContent = garage.best;
+  document.getElementById('menuCoins').textContent = garage.coins;
+}
+
+function gameOver(){
+  setState('gameover');
+  garage.coins += runCoins;
+  if(Math.floor(score) > garage.best) garage.best = Math.floor(score);
+  saveGarage();
+  document.getElementById('goScore').textContent = Math.floor(score);
+  document.getElementById('goCoins').textContent = runCoins;
+  document.getElementById('goBest').textContent = garage.best;
+  beep(120,0.4,'sawtooth',0.12);
+}
+
+function flashRed(){
+  const f = document.getElementById('flash');
+  f.style.opacity = 0.55;
+  setTimeout(()=>{ f.style.opacity = 0; }, 120);
+}
+
+/* ===================== INPUT ===================== */
+function changeLane(dir){
+  if(state!=='playing') return;
+  const next = currentLaneIdx + dir;
+  if(next<0 || next>2) return;
+  currentLaneIdx = next;
+  targetX = LANES[currentLaneIdx];
+}
+document.getElementById('btnLeft').addEventListener('click', ()=>changeLane(-1));
+document.getElementById('btnRight').addEventListener('click', ()=>changeLane(1));
+
+let touchStartX = null;
+window.addEventListener('touchstart', e=>{
+  if(state!=='playing') return;
+  touchStartX = e.touches[0].clientX;
+}, {passive:true});
+window.addEventListener('touchend', e=>{
+  if(state!=='playing' || touchStartX===null) return;
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  if(Math.abs(dx) > 40){ changeLane(dx>0 ? 1 : -1); }
+  touchStartX = null;
+}, {passive:true});
+
+window.addEventListener('keydown', e=>{
+  if(e.key === 'ArrowLeft' || e.key.toLowerCase()==='a') changeLane(-1);
+  if(e.key === 'ArrowRight' || e.key.toLowerCase()==='d') changeLane(1);
+  if(e.key === ' ' || e.key==='Escape') togglePause();
+});
+
+function togglePause(){
+  if(state==='playing') setState('paused');
+  else if(state==='paused') setState('playing');
+}
+document.getElementById('pauseBtn').addEventListener('click', togglePause);
+document.getElementById('resumeBtn').addEventListener('click', ()=>setState('playing'));
+document.getElementById('quitBtn').addEventListener('click', ()=>setState('menu'));
+
+document.getElementById('startBtn').addEventListener('click', startRun);
+document.getElementById('retryBtn').addEventListener('click', startRun);
+document.getElementById('goMenuBtn').addEventListener('click', ()=>setState('menu'));
+
+document.getElementById('openShopBtn').addEventListener('click', ()=>openShop());
+document.getElementById('goShopBtn').addEventListener('click', ()=>openShop());
+document.getElementById('shopClose').addEventListener('click', ()=>{
+  setState(garage._returnState || 'menu');
+});
+
+/* ===================== SHOP UI ===================== */
+function openShop(){
+  garage._returnState = (state==='gameover') ? 'gameover' : 'menu';
+  renderShop();
+  setState('shop');
+}
+document.getElementById('tabSkins').addEventListener('click', ()=>{
+  document.getElementById('tabSkins').classList.add('active');
+  document.getElementById('tabUpgrades').classList.remove('active');
+  document.getElementById('shopGrid').classList.remove('hidden');
+  document.getElementById('upgradeGrid').classList.add('hidden');
+});
+document.getElementById('tabUpgrades').addEventListener('click', ()=>{
+  document.getElementById('tabUpgrades').classList.add('active');
+  document.getElementById('tabSkins').classList.remove('active');
+  document.getElementById('upgradeGrid').classList.remove('hidden');
+  document.getElementById('shopGrid').classList.add('hidden');
+});
+
+function renderShop(){
+  document.getElementById('shopCoinVal').textContent = garage.coins;
+  const grid = document.getElementById('shopGrid');
+  grid.innerHTML = '';
+  SKINS.forEach(skin=>{
+    const owned = garage.owned.includes(skin.id);
+    const selected = garage.skin === skin.id;
+    const card = document.createElement('div');
+    card.className = 'skin-card' + (selected?' selected':'');
+    const hex = '#' + skin.color.toString(16).padStart(6,'0');
+    card.innerHTML = `
+      <div class="swatch" style="background:${hex}; color:${hex};"></div>
+      <div class="skin-name">${skin.name}</div>
+      <div class="skin-price">${owned ? '' : '🪙 '+skin.price}</div>
+      <button class="mini-btn ${selected?'selected':(owned?'select':'buy')}" ${(!owned && garage.coins<skin.price)?'disabled':''}>
+        ${selected ? "TANLANGAN" : (owned ? "TANLASH" : "SOTIB OLISH")}
+      </button>
+    `;
+    card.querySelector('button').addEventListener('click', ()=>{
+      if(owned){
+        garage.skin = skin.id;
+      }else if(garage.coins >= skin.price){
+        garage.coins -= skin.price;
+        garage.owned.push(skin.id);
+        garage.skin = skin.id;
+        beep(660,0.15,'square',0.1);
+      }
+      saveGarage();
+      renderShop();
+      refreshMenuStats();
+    });
+    grid.appendChild(card);
+  });
+
+  const upGrid = document.getElementById('upgradeGrid');
+  upGrid.innerHTML = '';
+  Object.keys(UPGRADES).forEach(key=>{
+    const u = UPGRADES[key];
+    const level = garage[key];
+    const maxed = level >= u.max;
+    const cost = u.baseCost + level*u.step;
+    const card = document.createElement('div');
+    card.className = 'upgrade-card';
+    let dots = '';
+    for(let i=0;i<u.max;i++) dots += `<span class="lvl-dot ${i<level?'on':''}"></span>`;
+    card.innerHTML = `
+      <div class="up-info">
+        <div class="name">${u.name}</div>
+        <div class="desc">${u.desc}</div>
+        <div class="up-level">${dots}</div>
+      </div>
+      <button class="mini-btn buy" style="width:auto; white-space:nowrap;" ${maxed||garage.coins<cost?'disabled':''}>
+        ${maxed ? "MAX" : "🪙 "+cost}
+      </button>
+    `;
+    card.querySelector('button').addEventListener('click', ()=>{
+      if(maxed || garage.coins<cost) return;
+      garage.coins -= cost;
+      garage[key] += 1;
+      saveGarage();
+      renderShop();
+      refreshMenuStats();
+      beep(660,0.15,'square',0.1);
+    });
+    upGrid.appendChild(card);
+  });
+}
+
+/* ===================== MAIN LOOP ===================== */
+function updateWorld(dt){
+  elapsed += dt;
+  score += speed * dt * 0.6;
+  speed = Math.min(MAX_SPEED, BASE_SPEED + elapsed*SPEED_RAMP*10);
+
+  // player lane lerp
+  player.position.x += (targetX - player.position.x) * Math.min(1, LANE_CHANGE_LERP*dt);
+  player.rotation.z = (targetX - player.position.x) * -0.12;
+  player.position.y = Math.sin(elapsed*10)*0.02; // subtle bob
+
+  if(invulnTimer>0){
+    invulnTimer -= dt;
+    player.visible = Math.floor(elapsed*14)%2===0 ? true : false;
+  }else{
+    player.visible = true;
+  }
+
+  // dashes move toward camera
+  dashes.forEach(d=>{
+    d.position.z += speed*dt;
+    if(d.position.z > DESPAWN_Z) d.position.z -= 18*8;
+  });
+
+  const mag = magnetRadius();
+
+  // enemies
+  enemyPool.forEach(e=>{
+    if(!e.userData.active) return;
+    e.position.z += speed*dt;
+    if(e.position.z > DESPAWN_Z){
+      e.position.z = SPAWN_Z - Math.random()*40;
+      e.position.x = LANES[Math.floor(Math.random()*3)];
+      e.userData.hit = false;
+      return;
+    }
+    if(!e.userData.hit && invulnTimer<=0){
+      const dz = Math.abs(e.position.z - player.position.z);
+      const dx = Math.abs(e.position.x - player.position.x);
+      if(dz < 1.5 && dx < 1.3){
+        e.userData.hit = true;
+        onCrash(e.position.clone());
+      }
+    }
+  });
+
+  // coins
+  coinPool.forEach(c=>{
+    if(!c.userData.active) return;
+    c.position.z += speed*dt;
+    c.rotation.y += dt*6;
+    if(c.position.z > DESPAWN_Z){
+      c.position.z = SPAWN_Z - Math.random()*40;
+      c.position.x = LANES[Math.floor(Math.random()*3)];
+      c.visible = true;
+      return;
+    }
+    if(c.visible){
+      const dz = Math.abs(c.position.z - player.position.z);
+      let dx = Math.abs(c.position.x - player.position.x);
+      if(mag>0 && dz<6 && dx<mag){
+        c.position.x += (player.position.x - c.position.x)*Math.min(1,6*dt);
+      }
+      if(dz < 1.4 && dx < 1.1){
+        c.visible = false;
+        runCoins += 1;
+        beep(880,0.08,'sine',0.06);
+      }
+    }
+  });
+
+  updateParticles(dt);
+  headlightGlow.position.set(player.position.x, 1.4, player.position.z+3);
+
+  // subtle skyline drift
+  skyline.children.forEach(b=>{ /* static for perf/stability */ });
+
+  updateHUD();
+}
+
+function onCrash(pos){
+  lives -= 1;
+  updateHeartsUI();
+  flashRed();
+  burst(new THREE.Vector3(pos.x, 0.6, player.position.z), 0xff2244);
+  beep(180,0.2,'square',0.14);
+  if(lives<=0){
+    gameOver();
+  }else{
+    invulnTimer = 1.6;
+  }
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if(state==='playing'){
+    updateWorld(dt);
+  }else{
+    updateParticles(dt);
+  }
+  // camera gentle follow of lane
+  camera.position.x += ((player.position.x*0.6) - camera.position.x) * 0.06;
+  camera.lookAt(player.position.x*0.3, 1, -12);
+  renderer.render(scene, camera);
+}
+
+/* ===================== INIT ===================== */
+loadGarage().then(()=>{
+  animate();
+});
+})();
+</script>
+</body>
+</html>
